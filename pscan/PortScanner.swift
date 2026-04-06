@@ -32,7 +32,7 @@ final class AppPortScanner {
         )
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             guard let self else { return }
-            let results = self.scanner.fetchPorts(excludedPIDs: guiPIDs)
+            let results = self.scanner.fetchPorts(includeAll: true, excludedPIDs: guiPIDs)
             DispatchQueue.main.async {
                 self.ports = results
                 self.isScanning = false
