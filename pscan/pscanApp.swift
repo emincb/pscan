@@ -7,7 +7,7 @@ struct pscanApp: App {
     @AppStorage("showAllPorts") private var showAll = false
 
     private var activeCount: Int {
-        scanner.ports.filter { $0.directory != nil }.count
+        showAll ? scanner.ports.count : scanner.ports.filter { $0.directory != nil }.count
     }
 
     var body: some Scene {

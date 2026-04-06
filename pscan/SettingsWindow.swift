@@ -2,9 +2,10 @@ import ServiceManagement
 import SwiftUI
 
 struct SettingsWindow {
+    private static weak var windowRef: NSWindow?
+
     static func open() {
-        let windowRef = NSApp.windows.first { $0.title == "pscan Options" }
-        if let window = windowRef {
+        if let window = windowRef, window.isVisible {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
             return
@@ -13,7 +14,7 @@ struct SettingsWindow {
         let settingsView = SettingsView()
         let hostingView = NSHostingView(rootView: settingsView)
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 320, height: 400),
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 280),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
@@ -24,6 +25,7 @@ struct SettingsWindow {
         window.isReleasedWhenClosed = false
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        windowRef = window
     }
 }
 

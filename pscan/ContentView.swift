@@ -22,9 +22,16 @@ struct ContentView: View {
                 Button {
                     scanner.scan()
                 } label: {
-                    Image(systemName: "arrow.clockwise")
+                    if scanner.isScanning {
+                        ProgressView()
+                            .controlSize(.small)
+                    } else {
+                        Image(systemName: "arrow.clockwise")
+                    }
                 }
                 .buttonStyle(.borderless)
+                .disabled(scanner.isScanning)
+                .keyboardShortcut("r", modifiers: .command)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 10)
@@ -73,54 +80,64 @@ struct ContentView: View {
         .onAppear {
             scanner.startScanning()
         }
+        .onDisappear {
+            scanner.stopScanning()
+        }
     }
 }
 
 struct PortRow: View {
     let port: PortInfo
     var scanner: AppPortScanner
+    @State private var isHovered = false
     @State private var showKillConfirm = false
+    @State private var showKillFailed = false
     @AppStorage("showKillButton") private var showKill = true
     @AppStorage("showFinderButton") private var showFinder = true
     @AppStorage("showTerminalButton") private var showTerminal = true
 
     var body: some View {
         HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(":\(String(port.port))")
+                        .font(.system(.body, design: .monospaced, weight: .medium))
+                    if let projectName = port.projectName {
+                        Text(projectName)
+                            .font(.caption)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1)
+                            .background(.quaternary)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                    }
+                }
+                if let dir = port.directory {
+                    let shortDir = dir.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+                    Text("\(port.processName) · \(shortDir)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                } else {
+                    Text(port.processName)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            Spacer()
+
             Button {
                 if let url = URL(string: "http://localhost:\(port.port)") {
                     NSWorkspace.shared.open(url)
                 }
             } label: {
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        Text(":\(String(port.port))")
-                            .font(.system(.body, design: .monospaced, weight: .medium))
-                        if let projectName = port.projectName {
-                            Text(projectName)
-                                .font(.caption)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(.quaternary)
-                                .clipShape(RoundedRectangle(cornerRadius: 3))
-                        }
-                    }
-                    if let dir = port.directory {
-                        let shortDir = dir.replacingOccurrences(of: NSHomeDirectory(), with: "~")
-                        Text("\(port.processName) · \(shortDir)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    } else {
-                        Text(port.processName)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
+                Image(systemName: "globe")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
             }
-            .buttonStyle(.plain)
-
-            Spacer()
+            .buttonStyle(.borderless)
+            .help("Open in browser")
 
             if let dir = port.directory {
                 if showTerminal {
@@ -164,21 +181,44 @@ struct PortRow: View {
                 .alert("Kill :\(String(port.port))?", isPresented: $showKillConfirm) {
                     Button("Cancel", role: .cancel) {}
                     Button("Kill", role: .destructive) {
-                        scanner.kill(port: port)
+                        scanner.kill(port: port) { success in
+                            if !success { showKillFailed = true }
+                        }
                     }
                 } message: {
-                    Text("\(port.processName) (PID: \(String(port.pid))) will be terminated.")
+                    if port.directory == nil {
+                        Text("Warning: This appears to be a system process. Killing it may affect system stability.\n\n\(port.processName) (PID: \(String(port.pid))) will be terminated.")
+                    } else {
+                        Text("\(port.processName) (PID: \(String(port.pid))) will be terminated.")
+                    }
+                }
+                .alert("Kill Failed", isPresented: $showKillFailed) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text("Could not terminate \(port.processName) (PID: \(String(port.pid))). The process may require elevated privileges.")
                 }
             }
         }
         .contentShape(Rectangle())
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .onHover { hovering in
-            if hovering {
-                NSCursor.pointingHand.push()
-            } else {
-                NSCursor.pop()
+        .background(isHovered ? Color.primary.opacity(0.05) : Color.clear)
+        .cornerRadius(4)
+        .onHover { isHovered = $0 }
+        .contextMenu {
+            Button("Copy Port") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(String(port.port), forType: .string)
+            }
+            if let dir = port.directory {
+                Button("Copy Directory") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(dir, forType: .string)
+                }
+            }
+            Button("Copy PID") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(String(port.pid), forType: .string)
             }
         }
     }
