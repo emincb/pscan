@@ -1,3 +1,4 @@
+import PScanKit
 import SwiftUI
 
 @main

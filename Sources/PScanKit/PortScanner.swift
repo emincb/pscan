@@ -1,7 +1,7 @@
 import Foundation
 
-public struct PortInfo: Identifiable, Hashable, Sendable {
-    public let id = UUID()
+public struct PortInfo: Identifiable, Sendable {
+    public var id: Int { port }
     public let port: Int
     public let processName: String
     public let pid: Int
@@ -13,10 +13,10 @@ public struct PortInfo: Identifiable, Hashable, Sendable {
     }
 }
 
-public final class PortScanner: @unchecked Sendable {
+public final class PortScanner: Sendable {
     public init() {}
 
-    public func fetchPorts(includeAll: Bool = false) -> [PortInfo] {
+    public func fetchPorts(includeAll: Bool = false, excludedPIDs: Set<Int> = []) -> [PortInfo] {
         let currentUser = NSUserName()
         let task = Process()
         let pipe = Pipe()
@@ -44,6 +44,7 @@ public final class PortScanner: @unchecked Sendable {
 
                 let processName = String(columns[0])
                 let pid = Int(columns[1]) ?? 0
+                if excludedPIDs.contains(pid) { continue }
                 let nameField = String(columns[8])
 
                 if let colonIndex = nameField.lastIndex(of: ":") {
